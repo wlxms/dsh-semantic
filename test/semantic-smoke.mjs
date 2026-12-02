@@ -4,11 +4,18 @@ import { strict as assert } from 'node:assert'
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SemanticManager } from '../lib/lsp.js'
+import { pathToFileURL } from 'node:url'
+import { SemanticManager, __test } from '../lib/lsp.js'
 
 const root = await mkdtemp(join(tmpdir(), 'dsh-semantic-'))
 try {
   await mkdir(join(root, 'src'))
+  const uri = pathToFileURL(join(root, 'src', 'chapter.ts')).href
+  const location = { uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } }
+  const fuzzy = __test.normalizeWorkspaceSymbols([{ name: 'chapter', kind: 5, location }], root, 'condition')
+  assert.deepEqual(fuzzy, [], 'LSP fuzzy result chapter must not be accepted for condition')
+  const exact = __test.normalizeWorkspaceSymbols([{ name: 'condition', kind: 5, location }], root, 'condition')
+  assert.equal(exact.length, 1, 'exact LSP symbol must still resolve')
   await writeFile(join(root, 'tsconfig.json'), JSON.stringify({
     compilerOptions: { target: 'ES2022', module: 'ESNext', strict: true },
     include: ['src/**/*.ts'],
